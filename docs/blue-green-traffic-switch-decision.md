@@ -25,10 +25,25 @@ The numbers below are illustrative. Set the exposure, windows and limits using y
 
 Reversal takes precedence over the hold or advance rule. Keep guardrail checks such as latency and background-job backlog in your release contract if the customer can be affected after the initial request.
 
+## Check the boundary cases
+
+Before the release, ask two people to classify these independent windows using the table above. Assume the baseline and all other checks are healthy. Each window lasts 10 minutes.
+
+| Attempts | Total failures | Release-related failures in the last 50 | Decision |
+|---:|---:|---:|---|
+| 199 | 0 | 0 | Hold. One more attempt is needed. |
+| 200 | 2 | 0 | Advance under this example policy. Two out of 200 is exactly 1%. |
+| 200 | 2 | 2 | Reverse. The same overall percentage hides a recent cluster. |
+| 200 | 3 | 0 | Hold and investigate. The aggregate exceeds 1% even though the recent reversal trigger is clear. |
+
+Treat any case that meets neither the advance nor the reverse rule as a hold. At the maximum hold time, record a new explicit decision with an owner. An unresolved hold must never promote automatically.
+
 ## Worked release decision
 
 At 10% exposure an illustrative green deployment served 60 checkout attempts. Two of the last 50 failed with the same new validation error. Blue served normal checkouts in the same window. The release owner applied the reversal rule without waiting for 200 attempts, restored blue routing, and confirmed that new requests were reaching blue. The owners then drained the green connections and reconciled the orders that had reached green before reversal.
 
 Changing the traffic weight establishes the intended routing. Check the observed routing, run the customer action through the public entry point, and confirm callbacks or workers complete it. Keep blue available through the decision window even after a successful move to 100% green, until the owner has reviewed the post-switch evidence.
+
+After a successful switch, [follow a delayed callback before shutting down blue](when-to-retire-blue.md).
 
 Copy the decision rules into the [deployment checklist](../checklist.md) and record observed counts, timestamps, and customer results in the [release evidence template](../release-evidence-template.md). See the [SteadyOps Blue/Green implementation guide](https://steadyops.best/articles/zero-downtime-bluegreen-deployments/) for traffic switching and migration compatibility together.
